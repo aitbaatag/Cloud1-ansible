@@ -1,7 +1,8 @@
-- name: Deploy Cloud-1 Infrastructure
+- name: Deploy Cloud-1 infrastructure
   hosts: web
-
+  become: true
   roles:
     - { role: common, tags: common }
+    - { role: firewall, tags: firewall }
     - { role: docker, tags: docker }
     - { role: app_deploy, tags: app }

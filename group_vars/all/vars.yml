@@ -1,12 +1,11 @@
 db_name: wp_db
 db_user: wp_user
-db_host: mariadb
 
-wp_site_title: "My Site Title"
-wp_admin_user: kait-baa
-wp_admin_email: kait-baa@gmail.com
-wp_user: khalid
-wp_user_email: khalid@gmail.com
+wp_site_title: "My WordPress site"
+wp_admin_user: siteadmin
+wp_admin_email: siteadmin@example.com
+wp_user: reader
+wp_user_email: reader@example.com
 
 site_host: "{{ domain | default(ansible_host) }}"
 app_dir: /opt/inception
