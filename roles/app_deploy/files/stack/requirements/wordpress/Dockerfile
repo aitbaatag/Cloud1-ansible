@@ -1,28 +1,21 @@
 FROM debian:bookworm
 
-# Install dependencies
-RUN apt-get update && apt-get upgrade -y && \
-    apt-get install -y \
-    wget \
-    php \
-    php8.2-fpm \
-    php-mysql \
-    redis-tools \
-    vsftpd \
-    mariadb-client && \
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates curl mariadb-client php8.2-cli php8.2-curl php8.2-fpm \
+        php8.2-gd php8.2-mysql php8.2-zip && \
     rm -rf /var/lib/apt/lists/*
 
+RUN curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar \
+        -o /usr/local/bin/wp && \
+    chmod +x /usr/local/bin/wp && \
+    mkdir -p /run/php && \
+    sed -i 's|^listen = .*|listen = 9000|' /etc/php/8.2/fpm/pool.d/www.conf
 
-# Install WP-CLI
-RUN wget https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar && \
-    chmod +x wp-cli.phar && \
-    mv wp-cli.phar /usr/local/bin/wp
+COPY tools/setup.sh /usr/local/bin/setup-wordpress
+RUN chmod +x /usr/local/bin/setup-wordpress
 
-# Stores PHP-FPM’s PID 
-RUN mkdir -p /run/php
-
-COPY /tools/wp-cli.sh ./wp-cli.sh
-RUN chmod +x ./wp-cli.sh
-
+WORKDIR /var/www/html
+ENV WP_CLI_CACHE_DIR=/tmp/wp-cli-cache
 EXPOSE 9000
-CMD ["./wp-cli.sh"]
+ENTRYPOINT ["/usr/local/bin/setup-wordpress"]

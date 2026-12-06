@@ -1,1 +1,4 @@
 .vault_pass
+.env
+*.env
+secrets/local.yml

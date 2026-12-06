@@ -1,12 +1,32 @@
+- name: Validate the public hostname or IPv4 address
+  ansible.builtin.assert:
+    that:
+      - site_host is match('^(?=.{1,253}\\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\Z')
+    fail_msg: Set domain or ansible_host to the public DNS name or IPv4 address.
+
+- name: Check that Vault contains the required single-line passwords
+  ansible.builtin.assert:
+    that:
+      - item is string and item | length > 0
+      - >-
+        '\n' not in item and '\r' not in item
+    fail_msg: Provide all four passwords in the encrypted Vault file.
+  loop:
+    - "{{ vault_db_root_password | default('') }}"
+    - "{{ vault_db_password | default('') }}"
+    - "{{ vault_wp_admin_password | default('') }}"
+    - "{{ vault_wp_user_password | default('') }}"
+  no_log: true
+
 - name: Create application deployment directory
   ansible.builtin.file:
     path: "{{ app_dir }}"
     state: directory
     owner: root
     group: root
-    mode: "0755"
+    mode: "0750"
 
-- name: Copy stack (compose file and Dockerfiles)
+- name: Copy the Compose stack and Docker build sources
   ansible.builtin.copy:
     src: stack/
     dest: "{{ app_dir }}/"
@@ -14,17 +34,48 @@
     group: root
     mode: preserve
 
-- name: Render .env from vault variables
-  ansible.builtin.template:
-    src: env.j2
+- name: Render the Compose interpolation file
+  ansible.builtin.copy:
+    content: "SITE_HOST={{ site_host }}\n"
     dest: "{{ app_dir }}/.env"
     owner: root
     group: root
     mode: "0600"
+
+- name: Render the service environment files from Vault
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/{{ item.file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - file: mariadb.env
+      values:
+        MARIADB_ROOT_PASSWORD: "{{ vault_db_root_password }}"
+        MARIADB_DATABASE: "{{ db_name }}"
+        MARIADB_USER: "{{ db_user }}"
+        MARIADB_PASSWORD: "{{ vault_db_password }}"
+    - file: wordpress.env
+      values:
+        WORDPRESS_DB_HOST: mariadb
+        WORDPRESS_DB_NAME: "{{ db_name }}"
+        WORDPRESS_DB_USER: "{{ db_user }}"
+        WORDPRESS_DB_PASSWORD: "{{ vault_db_password }}"
+        WORDPRESS_SITE_URL: "https://{{ site_host }}"
+        WORDPRESS_SITE_TITLE: "{{ wp_site_title }}"
+        WORDPRESS_ADMIN_USER: "{{ wp_admin_user }}"
+        WORDPRESS_ADMIN_PASSWORD: "{{ vault_wp_admin_password }}"
+        WORDPRESS_ADMIN_EMAIL: "{{ wp_admin_email }}"
+        WORDPRESS_USER: "{{ wp_user }}"
+        WORDPRESS_USER_PASSWORD: "{{ vault_wp_user_password }}"
+        WORDPRESS_USER_EMAIL: "{{ wp_user_email }}"
   no_log: true
 
 - name: Build and start the stack
   community.docker.docker_compose_v2:
     project_src: "{{ app_dir }}"
     build: always
+    wait: true
+    wait_timeout: 240
     state: present
