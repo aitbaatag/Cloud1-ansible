@@ -1,6 +1,6 @@
 - name: Deploy Cloud-1 infrastructure
-  hosts: web
-  become: true
+  hosts: web 
+  become: true #execute all tasks using sudo (root privileges)
   roles:
     - { role: common, tags: common }
     - { role: firewall, tags: firewall }
