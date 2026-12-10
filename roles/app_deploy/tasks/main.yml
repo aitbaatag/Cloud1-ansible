@@ -52,6 +52,7 @@
   loop:
     - file: mariadb.env
       values:
+      
         MARIADB_ROOT_PASSWORD: "{{ vault_db_root_password }}"
         MARIADB_DATABASE: "{{ db_name }}"
         MARIADB_USER: "{{ db_user }}"
