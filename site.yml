@@ -5,7 +5,6 @@
     - { role: common, tags: common }
     - { role: firewall, tags: firewall }
     - { role: docker, tags: docker }
-    # The application stack, in dependency order: db -> wordpress -> webserver.
     - { role: db, tags: [app, db] }
     - { role: wordpress, tags: [app, wordpress] }
     - { role: webserver, tags: [app, webserver] }
