@@ -1,0 +1,24 @@
+# Proxy fragment: loaded on top of compose.db.yml and compose.wordpress.yml.
+services:
+  nginx:
+    build: ./requirements/nginx
+    restart: always
+    depends_on:
+      wordpress:
+        condition: service_healthy
+      phpmyadmin:
+        condition: service_started
+    env_file:
+      - path: nginx.env
+        format: raw
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - wordpress-data:/var/www/html:ro
+      - tls-data:/etc/nginx/tls
+    networks:
+      - frontend
+
+volumes:
+  tls-data:

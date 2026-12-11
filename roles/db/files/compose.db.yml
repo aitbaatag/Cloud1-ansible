@@ -1,0 +1,43 @@
+# Base fragment of the stack: the database tier and the shared networks.
+services:
+  mariadb:
+    image: mariadb:10.11
+    restart: always
+    env_file:
+      - path: mariadb.env
+        format: raw
+    environment:
+      MARIADB_ROOT_HOST: localhost
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    networks:
+      - backend
+
+  phpmyadmin:
+    image: phpmyadmin:5-apache
+    restart: always
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    env_file:
+      - path: phpmyadmin.env
+        format: raw
+    environment:
+      PMA_HOST: mariadb
+    networks:
+      - frontend
+      - backend
+
+volumes:
+  mariadb-data:
+
+networks:
+  frontend:
+  backend:
+    internal: true

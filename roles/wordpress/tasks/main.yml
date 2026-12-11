@@ -1,0 +1,67 @@
+- name: Validate the public hostname or IPv4 address
+  ansible.builtin.assert:
+    that:
+      - site_host is match(site_host_pattern)
+    fail_msg: Set domain or ansible_host to the public DNS name or IPv4 address.
+
+- name: Check that Vault contains the WordPress passwords as single lines
+  ansible.builtin.assert:
+    that:
+      - item is string and item | length > 0
+      - >-
+        '\n' not in item and '\r' not in item
+    fail_msg: Provide vault_db_password, vault_wp_admin_password and vault_wp_user_password in the encrypted Vault file.
+  loop:
+    - "{{ vault_db_password | default('') }}"
+    - "{{ vault_wp_admin_password | default('') }}"
+    - "{{ vault_wp_user_password | default('') }}"
+  no_log: true
+
+- name: Create application deployment directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Copy the WordPress Compose fragment
+  ansible.builtin.copy:
+    src: compose.wordpress.yml
+    dest: "{{ app_dir }}/compose.wordpress.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Copy the WordPress image build sources
+  ansible.builtin.copy:
+    src: requirements/wordpress/
+    dest: "{{ app_dir }}/requirements/wordpress/"
+    owner: root
+    group: root
+    mode: preserve
+
+- name: Render the WordPress environment file from Vault
+  ansible.builtin.template:
+    src: wordpress.env.j2
+    dest: "{{ app_dir }}/wordpress.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Build and start WordPress
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_dir }}"
+    files:
+      - compose.db.yml
+      - compose.wordpress.yml
+    services:
+      - wordpress
+    build: always
+    wait: true
+    wait_timeout: 240
+    state: present
+  environment:
+    # The webserver role adds its service to this same Compose project.
+    COMPOSE_IGNORE_ORPHANS: "true"

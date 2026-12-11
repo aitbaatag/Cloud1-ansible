@@ -1,0 +1,51 @@
+- name: Validate the public hostname or IPv4 address
+  ansible.builtin.assert:
+    that:
+      - site_host is match(site_host_pattern)
+    fail_msg: Set domain or ansible_host to the public DNS name or IPv4 address.
+
+- name: Create application deployment directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Copy the webserver Compose fragment
+  ansible.builtin.copy:
+    src: compose.webserver.yml
+    dest: "{{ app_dir }}/compose.webserver.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Copy the Nginx image build sources
+  ansible.builtin.copy:
+    src: requirements/nginx/
+    dest: "{{ app_dir }}/requirements/nginx/"
+    owner: root
+    group: root
+    mode: preserve
+
+- name: Render the Nginx environment file
+  ansible.builtin.copy:
+    content: "SITE_HOST={{ site_host }}\n"
+    dest: "{{ app_dir }}/nginx.env"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Build and start the Nginx reverse proxy
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_dir }}"
+    files:
+      - compose.db.yml
+      - compose.wordpress.yml
+      - compose.webserver.yml
+    services:
+      - nginx
+    build: always
+    wait: true
+    wait_timeout: 240
+    state: present

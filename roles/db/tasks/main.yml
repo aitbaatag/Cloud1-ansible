@@ -1,0 +1,65 @@
+- name: Validate the public hostname or IPv4 address
+  ansible.builtin.assert:
+    that:
+      - site_host is match(site_host_pattern)
+    fail_msg: Set domain or ansible_host to the public DNS name or IPv4 address.
+
+- name: Check that Vault contains the database passwords as single lines
+  ansible.builtin.assert:
+    that:
+      - item is string and item | length > 0
+      - >-
+        '\n' not in item and '\r' not in item
+    fail_msg: Provide vault_db_root_password and vault_db_password in the encrypted Vault file.
+  loop:
+    - "{{ vault_db_root_password | default('') }}"
+    - "{{ vault_db_password | default('') }}"
+  no_log: true
+
+- name: Create application deployment directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Copy the database Compose fragment
+  ansible.builtin.copy:
+    src: compose.db.yml
+    dest: "{{ app_dir }}/compose.db.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Render the MariaDB environment file from Vault
+  ansible.builtin.template:
+    src: mariadb.env.j2
+    dest: "{{ app_dir }}/mariadb.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Render the phpMyAdmin environment file
+  ansible.builtin.template:
+    src: phpmyadmin.env.j2
+    dest: "{{ app_dir }}/phpmyadmin.env"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Start MariaDB and phpMyAdmin
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_dir }}"
+    files:
+      - compose.db.yml
+    services:
+      - mariadb
+      - phpmyadmin
+    wait: true
+    wait_timeout: 240
+    state: present
+  environment:
+    # The later roles add their services to this same Compose project.
+    COMPOSE_IGNORE_ORPHANS: "true"

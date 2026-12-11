@@ -9,3 +9,4 @@ wp_user_email: reader@example.com
 
 site_host: "{{ domain | default(ansible_host) }}"
 app_dir: /opt/inception
+site_host_pattern: '^(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z'

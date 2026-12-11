@@ -1,0 +1,24 @@
+# Application fragment: loaded on top of compose.db.yml.
+services:
+  wordpress:
+    build: ./requirements/wordpress
+    restart: always
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    env_file:
+      - path: wordpress.env
+        format: raw
+    volumes:
+      - wordpress-data:/var/www/html
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    networks:
+      - frontend
+      - backend
+
+volumes:
+  wordpress-data:
